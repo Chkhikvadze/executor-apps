@@ -94,12 +94,18 @@ const parts = (payload: Part | undefined) => {
 
 const text = (part: Part | undefined) => (part?.body?.data ? decodeBody(part.body.data, charset(part)) : undefined);
 
-/** The message text: its first text/plain part, else its HTML part as text. Attachments are listed, not read. */
-const content = (payload: Part | undefined) => {
+/**
+ * The message text: its first text/plain part, else its HTML part as text. Attachments are listed, not
+ * read; each names its message, so it can be passed to the attachment tool as it is.
+ */
+const content = (messageId: string, payload: Part | undefined) => {
   const found = parts(payload);
   const plain = text(found.plain[0]);
   const html = text(found.html[0]);
-  return { body: (plain ?? (html === undefined ? "" : htmlToText(html))).trim(), attachments: found.attachments };
+  return {
+    body: (plain ?? (html === undefined ? "" : htmlToText(html))).trim(),
+    attachments: found.attachments.map((attachment) => ({ messageId, ...attachment })),
+  };
 };
 
 /** Label IDs to names; system labels keep their IDs (INBOX, UNREAD, STARRED...). */
@@ -125,7 +131,7 @@ const full = (target: Target, message: Message, names: Map<string, string>) => (
   ...summary(target, message, names),
   cc: header(message.payload, "Cc") ?? "",
   replyTo: header(message.payload, "Reply-To") ?? "",
-  ...content(message.payload),
+  ...content(message.id, message.payload),
 });
 
 /** Resolves label names or IDs, case-insensitively, to IDs. */
@@ -844,7 +850,7 @@ export const gmail = (source: Source) => ({
         pathId("draftId", input.draftId);
         const target = await single(ctx, source, input.account);
         const draft = await draftPreview(ctx, target, input.draftId);
-        const { body, attachments } = content(draft.message.payload);
+        const { body, attachments } = content(draft.message.id, draft.message.payload);
         return defined({
           account: target.email,
           draftId: input.draftId,
@@ -987,15 +993,27 @@ export const gmail = (source: Source) => ({
     attachment: query(
       {
         description:
-          "Read an attachment listed by readMessage or readThread. Text attachments (text/*, JSON, CSV, XML) come back as text; others as base64.",
-        input: object({ account, messageId: string({ minLength: 1 }), attachmentId: string({ minLength: 1 }), mimeType: string().optional() }),
+          "Read an attachment listed by readMessage or readThread; pass one entry of its attachment list (messageId, attachmentId, mimeType, filename). Text attachments (text/*, JSON, CSV, XML) come back as `text`. PNG, JPEG, GIF and WebP images come back as `image`, an MCP image block, and other files, such as PDFs, as `file`, an MCP resource block named after the attachment: Executor sends both to you as media or a file you can read, not as base64 text. Inside a program the bytes are `image.data` or `file.resource.blob`, in standard base64.",
+        input: object({
+          account,
+          messageId: string({ minLength: 1 }),
+          attachmentId: string({ minLength: 1 }),
+          mimeType: string().optional(),
+          filename: string().optional(),
+        }),
       },
       async (ctx: Context, input) => {
         const url = `${base}/messages/${pathId("messageId", input.messageId)}/attachments/${pathId("attachmentId", input.attachmentId)}`;
         const target = await single(ctx, source, input.account);
         const { data = "", size } = await google(ctx, target, url);
-        const text = /^(text\/|application\/(json|xml|csv))/.test(input.mimeType ?? "");
-        return text ? { size, text: decodeBody(data) } : { size, base64: (data as string).replaceAll("-", "+").replaceAll("_", "/") };
+        const mimeType = (input.mimeType ?? "application/octet-stream").split(";")[0]!.trim().toLowerCase();
+        if (/^(text\/|application\/(json|xml|csv))/.test(mimeType)) return { size, text: decodeBody(data) };
+        const bytes = (data as string).replaceAll("-", "+").replaceAll("_", "/");
+        if (/^image\/(png|jpeg|gif|webp)$/.test(mimeType)) return { size, image: { type: "image", mimeType, data: bytes } };
+        // The URI ends in the attachment's name, which clients use when they save the file.
+        const name = encodeURIComponent(input.filename || "attachment");
+        const uri = `gmail:///messages/${encodeURIComponent(input.messageId)}/${name}`;
+        return { size, file: { type: "resource", resource: { uri, mimeType, blob: bytes } } };
       },
     ),
   },
