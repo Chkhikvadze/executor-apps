@@ -1,5 +1,6 @@
 import {
   accountRouter,
+  array,
   decodeJson,
   defineApp,
   defineProvider,
@@ -16,6 +17,7 @@ import { icons } from "./icon.js";
 import { options } from "./openapi.js";
 
 const Profile = object({ gotrue_id: string(), primary_email: string(), username: string() });
+const Organizations = array(object({ slug: string(), name: string() }));
 
 const supabase = defineProvider({
   name: "Supabase",
@@ -59,10 +61,21 @@ const supabase = defineProvider({
     }),
   },
   async health({ account, fetch, signal }) {
-    const token = account.method === "oauth" ? account.fields.access_token : account.fields.token;
+    if (account.method === "oauth") {
+      // An OAuth app's token is granted to one organization, not a user: GET /v1/profile answers
+      // it 401, so check the organizations it can read and show the account as that organization.
+      const response = await fetch("https://api.supabase.com/v1/organizations", {
+        signal,
+        headers: { Authorization: `Bearer ${account.fields.access_token}` },
+      });
+      const organizations = await decodeJson(response, Organizations);
+      const [organization] = organizations;
+      if (organizations.length !== 1 || organization === undefined) return;
+      return { accountInfo: { externalId: organization.slug, displayName: organization.name } };
+    }
     const response = await fetch("https://api.supabase.com/v1/profile", {
       signal,
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${account.fields.token}` },
     });
     const profile = await decodeJson(response, Profile);
     return { accountInfo: { externalId: profile.gotrue_id, username: profile.username } };
