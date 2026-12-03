@@ -374,6 +374,7 @@
   {"id": "kintone", "category": "human resources"},
   {"id": "scrapedo", "category": "ai web scraping"},
   {"id": "typefully", "category": "social media marketing"},
+  {"id": "trypost", "category": "social media marketing"},
   {"id": "bubble", "category": "app builder"},
   {"id": "hitpay", "category": "payment processing"},
   {"id": "pipelinecrm", "category": "crm"},

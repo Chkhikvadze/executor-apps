@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/trypost",
+  "description": "TryPost is an agentic social media scheduler for planning, writing, and publishing on autopilot with your favorite AI agents.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "TryPost"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}
