@@ -6,4 +6,4 @@ Interface: OpenAPI 3 document published by Braintrust at https://github.com/brai
 
 Auth: API key only. Create one in Braintrust under Settings > API keys (https://www.braintrust.dev/app/settings?subroute=api-keys) and paste it as the key. Braintrust offers no user-created OAuth apps for the REST API, so there is no OAuth method.
 
-Known gaps: mutations require approval. Only the US region (https://api.braintrust.dev) is supported; the host is fixed. Organisations in the EU region (https://api-eu.braintrust.dev) and self-hosted data planes cannot connect. The 71 CORS preflight `OPTIONS` operations in the spec are removed so only the real API operations (163) are exposed.
+Known gaps: mutations require approval. Only the US region (https://api.braintrust.dev) is supported; the host is fixed. Organisations in the EU region (https://api-eu.braintrust.dev) and self-hosted data planes cannot connect.
