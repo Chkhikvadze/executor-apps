@@ -37,6 +37,18 @@ const github = defineProvider({
       tokenUrl: "https://github.com/login/oauth/access_token",
       tokenEndpointAuthMethod: "client_secret_post",
       scopes: [],
+      clientGuide: `
+        Register a GitHub App, not an OAuth app: an OAuth app's token without scopes can read only public data.
+
+        1. Open [Settings > Developer settings > GitHub Apps > New GitHub App](https://github.com/settings/apps/new)
+           (or the same page under an organization's settings).
+        2. Set the **Callback URL** to the redirect URL above, and choose the repository and organization
+           permissions you want agents to have, such as Contents, Issues and Pull requests.
+        3. Generate a client secret, and enter the client ID and secret here.
+        4. **Install the app** on the accounts or organizations whose repositories agents should reach, and pick
+           the repositories (Install App in the app's settings). Signing in proves who you are; only an
+           installation gives the token access to private repositories.
+      `,
     }),
     token: secrets({
       label: "Personal access token",
@@ -116,7 +128,12 @@ export default defineApp(
           title: "GitHub",
           description:
             "Repositories, code search, issues, pull requests and users through GitHub's MCP server (mcp), plus Actions, releases, organizations and the rest of the GitHub REST API (api).",
-          instructions: "Prefer the mcp tools; use the api tools for what they do not cover.",
+          instructions:
+            "Prefer the mcp tools; use the api tools for what they do not cover. " +
+            "An OAuth account signs in through a GitHub App, which reaches only the repositories it is installed on. " +
+            "A 404 for a private repository that exists usually means the app is not installed on its owner or the repository is not selected; " +
+            "api.apps.listInstallationsForAuthenticatedUser lists the installations the account can use. " +
+            "Ask the user to install the app and select the repository (for Executor Cloud's app: https://github.com/apps/executor-sh/installations/new), then retry; the account does not need to reconnect.",
           icons,
         },
       ),
