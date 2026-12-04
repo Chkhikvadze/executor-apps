@@ -16,7 +16,7 @@ import { addresses } from "./tools/shared.js";
 import { drive as driveTools } from "./tools/drive.js";
 import { options } from "./openapi.js";
 
-const About = object({ user: object({ permissionId: string(), displayName: string() }) });
+const About = object({ user: object({ permissionId: string(), emailAddress: string() }) });
 
 const drive = defineProvider({
   name: "Google Drive",
@@ -31,11 +31,13 @@ const drive = defineProvider({
   },
   async health({ account, fetch, signal }) {
     const response = await fetch(
-      "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,displayName)",
+      "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)",
       { signal, headers: { Authorization: `Bearer ${account.fields.access_token}` } },
     );
     const { user } = await decodeJson(response, About);
-    return { accountInfo: { externalId: user.permissionId, displayName: user.displayName } };
+    // Name the account by its address, like the Gmail and Google apps: two accounts can share a
+    // display name, and the dashboard prefers displayName over email when both are set.
+    return { accountInfo: { externalId: user.permissionId, email: user.emailAddress } };
   },
 });
 
