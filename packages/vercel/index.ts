@@ -13,6 +13,7 @@ import {
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
+import { logsRouter } from "./logs.js";
 import { options } from "./openapi.js";
 
 const User = object({ id: string(), username: string(), email: string() });
@@ -49,19 +50,35 @@ export default defineApp(
   { user: { accounts: { vercel: vercel.many() } }, icons },
   async ({ user, cache, fetch, signal }) => ({
     tools: router(
-      await accountRouter(
-        user?.accounts.vercel ?? [],
-        (account) =>
-          withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-            tool.kind === "mutation" ? always() : undefined,
+      {
+        logs: router(
+          await accountRouter(user?.accounts.vercel ?? [], (account) => logsRouter(account.fields.token, fetch, signal), {
+            signal,
+          }),
+          { title: "Vercel logs", description: "Search past runtime logs and CDN request records of a project." },
+        ),
+        api: router(
+          await accountRouter(
+            user?.accounts.vercel ?? [],
+            (account) =>
+              withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
+                tool.kind === "mutation" ? always() : undefined,
+              ),
+            { signal },
           ),
-        { signal },
-      ),
+          {
+            title: "Vercel API",
+            description: "Projects, deployments, domains, environment variables, teams and the rest of the Vercel REST API.",
+          },
+        ),
+      },
       {
         title: "Vercel",
-        description: "Projects, deployments, domains, environment variables, teams and the rest of the Vercel API.",
+        description:
+          "Search past runtime logs and CDN requests (logs), plus projects, deployments, domains, environment variables, teams and the rest of the Vercel API (api).",
         instructions:
-          "Most endpoints act on the token's personal scope unless you pass teamId (or slug). List teams first when the user names a team.",
+          "For past runtime logs use logs.search, not api.logs.getRuntimeLogs (a live stream that never ends). " +
+          "Most api endpoints act on the token's personal scope unless you pass teamId (or slug). List teams first when the user names a team.",
         icons,
       },
     ),
