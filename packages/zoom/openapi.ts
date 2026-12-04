@@ -1,8 +1,9 @@
 import type { OpenapiToolNamesOptions } from "apps/openapi";
 
-// Zoom publishes one OpenAPI document per product at a stable URL. All are served from
+// Zoom publishes one OpenAPI document per product at https://developers.zoom.us/api/zoap/<slug>/methods/
+// (the older /api-hub/<slug>/methods/endpoints.json URLs answer 404). All are served from
 // https://api.zoom.us, so each becomes its own router. Keys are the URL slugs.
-const root = "https://developers.zoom.us/api-hub";
+const root = "https://developers.zoom.us/api/zoap";
 
 const specs = {
   meetings: "meetings",
@@ -47,21 +48,25 @@ const common = {
     bearer: { type: "http", scheme: "bearer" },
   },
   fallbackSecurity: [{ bearer: [] }],
-  methods: {
-    oauth: ["openapi_authorization", "openapi_oauth", "bearer"].map((scheme) => ({
-      scheme,
-      field: "access_token",
-      part: "value" as const,
-      prefix: "",
-    })),
-  },
+  methods: Object.fromEntries(
+    // Both OAuth methods (index.ts): the confidential client and the public PKCE client.
+    ["oauth", "publicClient"].map((method) => [
+      method,
+      ["openapi_authorization", "openapi_oauth", "bearer"].map((scheme) => ({
+        scheme,
+        field: "access_token",
+        part: "value" as const,
+        prefix: "",
+      })),
+    ]),
+  ),
   oauth: [],
 } satisfies Omit<OpenapiToolNamesOptions, "source">;
 
 export const sources: Record<string, OpenapiToolNamesOptions> = Object.fromEntries(
   Object.entries(specs).map(([key, slug]) => [
     key,
-    { ...common, source: { url: `${root}/${slug}/methods/endpoints.json` } },
+    { ...common, source: { url: `${root}/${slug}/methods/` } },
   ]),
 );
 
