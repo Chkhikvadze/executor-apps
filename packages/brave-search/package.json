@@ -1,0 +1,12 @@
+{
+  "name": "@executor.sh/brave-search",
+  "description": "Brave Search API: web, news, image, video and local search, LLM context, cited answers, suggestions and spell check from Brave's independent index.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Brave Search"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140"
+  }
+}

@@ -26,6 +26,7 @@
   {"id": "tavily", "category": "ai web scraping"},
   {"id": "jira", "category": "project management"},
   {"id": "exa", "category": "ai web scraping"},
+  {"id": "brave-search", "category": "ai web scraping"},
   {"id": "instagram", "category": "social media accounts"},
   {"id": "serpapi", "category": "analytics"},
   {"id": "youtube", "category": "video & audio"},
