@@ -7,12 +7,12 @@ export const options = {
   allowedOrigin: "https://api.figma.com",
   securitySchemes: {
     PersonalAccessToken: { type: "apiKey", name: "X-Figma-Token", in: "header" },
-    OAuthBearer: { type: "apiKey", name: "Authorization", in: "header" },
+    OAuth2: { type: "apiKey", name: "Authorization", in: "header" },
   },
   fallbackSecurity: [{ PersonalAccessToken: [] }],
   methods: {
     token: [{ scheme: "PersonalAccessToken", field: "token", part: "value", prefix: "" }],
-    oauth: [{ scheme: "OAuthBearer", field: "access_token", part: "value", prefix: "Bearer " }],
+    oauth: [{ scheme: "OAuth2", field: "access_token", part: "value", prefix: "Bearer " }],
   },
   oauth: [],
 } satisfies OpenapiToolNamesOptions;
