@@ -1,12 +1,13 @@
 import type { OpenapiToolNamesOptions } from "apps/openapi";
+import document from "./openapi.json" with { type: "json" };
 
-// Apple publishes the App Store Connect OpenAPI document only as a zip
-// (developer.apple.com/sample-code/app-store-connect). This is a community repository that
-// tracks that zip automatically; the content is Apple's document, reformatted.
+type Document = Extract<OpenapiToolNamesOptions["source"], { document: unknown }>["document"];
+
+// Apple's App Store Connect OpenAPI document, which Apple publishes only as a zip
+// (developer.apple.com/sample-code/app-store-connect). scripts/vendor-openapi.ts unpacks it into
+// openapi.json and records the source in info.x-executor-source.
 export const options = {
-  source: {
-    url: "https://raw.githubusercontent.com/EvanBacon/App-Store-Connect-OpenAPI-Spec/main/specs/latest.json",
-  },
+  source: { document: document as unknown as Document },
   allowedOrigin: "https://api.appstoreconnect.apple.com",
   securitySchemes: { "itc-bearer-token": { type: "http", scheme: "bearer" } },
   // The bearer token is an ES256 JWT minted from the private key in index.ts, which replaces
