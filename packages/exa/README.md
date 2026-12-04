@@ -8,4 +8,4 @@ AI-focused web search for agents: neural and keyword search, find pages similar 
 
 **Icon:** the "E" mark from Exa's official logo (https://exa.ai/images/logo/exa-logo-blue.svg, linked from https://exa.ai/brand), cropped from the wordmark. Simple Icons has no Exa entry.
 
-**Known gaps:** Streaming agent runs (`POST /agent/runs`, `GET /agent/runs/{id}/events`) are not exposed. Exa also publishes a public, unauthenticated remote MCP server at https://mcp.exa.ai/mcp (web_search_exa and web_fetch_exa); it is not used because the OpenAPI document covers far more. The health check reads `GET /v0/teams/me` and checks only the response status.
+**Known gaps:** Streaming agent runs (`POST /agent/runs`, `GET /agent/runs/{id}/events`) are not exposed. Exa also publishes a public, unauthenticated remote MCP server at https://mcp.exa.ai/mcp (web_search_exa and web_fetch_exa); it is not used because the OpenAPI document covers far more. The health check reads `GET /monitors?limit=1` and checks only the response status. It is not the team route (`/websets/v0/teams/me`), which answers 401 for an account without a Pro plan.

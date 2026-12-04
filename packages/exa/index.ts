@@ -27,9 +27,9 @@ const exa = defineProvider({
       fields: object({ token: string({ minLength: 1 }) }),
     }),
   },
-  // GET /v0/teams/me is a read-only account endpoint; only the response status is checked.
+  // GET /monitors is a read-only listing; only the response status is checked.
   async health({ account, fetch, signal }) {
-    const response = await fetch("https://api.exa.ai/v0/teams/me", {
+    const response = await fetch("https://api.exa.ai/monitors?limit=1", {
       signal,
       headers: { "x-api-key": account.fields.token },
     });
