@@ -590,6 +590,7 @@
   {"id": "vidiq", "category": "model context protocol"},
   {"id": "shipengine", "category": "ecommerce"},
   {"id": "scrapecreators", "category": "ai web scraping"},
+  {"id": "groundsocial", "category": "ai web scraping"},
   {"id": "proabono", "category": "ecommerce"},
   {"id": "salesflare", "category": "crm"},
   {"id": "temporal", "category": "developer tools"},

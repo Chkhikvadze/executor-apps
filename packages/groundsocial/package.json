@@ -1,0 +1,12 @@
+{
+  "name": "@executor.sh/groundsocial",
+  "description": "Read public social and web data with Groundsocial: posts, comments, profiles and search across Reddit, X, TikTok, Instagram, YouTube, LinkedIn and 70+ more platforms.",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "apps": "0.0.1-beta.140"
+  },
+  "executor": {
+    "title": "Groundsocial"
+  }
+}
