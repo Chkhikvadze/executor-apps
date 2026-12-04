@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/tortastudios",
+  "description": "Search and read Torta Studios' essays, field guides and Proofing Room newsletter through its official MCP server.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Torta Studios"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}
