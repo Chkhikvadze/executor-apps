@@ -43,7 +43,6 @@ const figma = defineProvider({
         "library_assets:read",
         "library_content:read",
         "team_library_content:read",
-        "projects:read",
         "folders:read",
         "folder_metadata:read",
         "webhooks:read",
