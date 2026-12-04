@@ -97,6 +97,7 @@
   {"id": "alttextai", "category": "artificial intelligence"},
   {"id": "alttextlab", "category": "ai content generation"},
   {"id": "amara", "category": "video & audio"},
+  {"id": "kling-ai", "category": "video & audio"},
   {"id": "amazingmarvin", "category": "productivity"},
   {"id": "ambee", "category": "developer tools"},
   {"id": "ambientweather", "category": "internet of things"},

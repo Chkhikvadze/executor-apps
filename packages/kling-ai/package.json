@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/kling-ai",
+  "description": "Kling AI video and image generation (text and image to video, motion control, image generation, elements, tasks and credits) through Kling's official MCP server.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Kling AI"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}
