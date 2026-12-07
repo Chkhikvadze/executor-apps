@@ -11,6 +11,9 @@ apps="0.0.1-beta.140"
 case "$name" in
   # pkce: false, first in 0.0.1-beta.142: LinkedIn refuses a token request carrying code_verifier.
   linkedin|linkedinads) apps="0.0.1-beta.142" ;;
+  # 0.0.1-beta.151 keeps a downloaded JSON document's text ASCII: Cloudflare's 30 MB document,
+  # with a few hundred non-ASCII characters, otherwise exceeds the 128 MB Worker memory limit.
+  cloudflare) apps="0.0.1-beta.151" ;;
 esac
 jq -e --arg n "@executor.sh/$name" --arg apps "$apps" '.name == $n and (.executor.title | type == "string") and (.dependencies.apps == $apps)' "$dir/package.json" >/dev/null \
   || { echo "$name: package.json needs name @executor.sh/$name, executor.title and apps $apps"; exit 1; }
