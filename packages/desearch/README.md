@@ -13,4 +13,4 @@ Create an API key in the [Desearch Console](https://console.desearch.ai/api-keys
 
 ## Icon
 
-The Desearch mark from the [official MCP repository](https://github.com/Desearch-ai/mcp-desearch/blob/1e127ac16fad5ba2ded3e299fd0c83bd71cf96e2/public/icon-512.png).
+The blue Desearch mark is supplied by Desearch.
