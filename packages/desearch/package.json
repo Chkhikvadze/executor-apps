@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/desearch",
+  "description": "Search the web and social platforms, extract pages, and get cited answers through Desearch's official MCP server.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Desearch"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}
