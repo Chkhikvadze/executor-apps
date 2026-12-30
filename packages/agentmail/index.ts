@@ -39,8 +39,18 @@ export default defineApp(
       await accountRouter(
         user?.accounts.agentmail ?? [],
         (account) =>
-          withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-            tool.kind === "mutation" ? always() : undefined,
+          withApprovals(
+            liveOpenapiRouter({
+              ...options,
+              cache,
+              fetch,
+              signal,
+              account,
+              // The document also declares Authorization as a required header parameter. The account's
+              // key is sent whatever this says, so callers can leave it out.
+              parameterDefaults: { headers: { Authorization: "" } },
+            }),
+            (tool) => (tool.kind === "mutation" ? always() : undefined),
           ),
         { signal },
       ),

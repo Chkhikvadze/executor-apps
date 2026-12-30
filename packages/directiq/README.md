@@ -1,11 +1,17 @@
 # DirectIQ
 
-DirectIQ email marketing: contacts (list, get, by list, active, passive, create, delete), contact lists (list, get, create, delete), campaigns (list, create), templates (list, create), verified sender addresses and campaign reports (stats, reads, clicks, unsubscribes, spam complaints).
+Email marketing with DirectIQ: contacts, lists, segments, tags and custom fields; campaigns with scheduling, tests and reports; templates; senders and sending domains; transactional email; suppression lists; and webhooks. 96 tools, 21 of them for features DirectIQ hasn't released yet (see Known gaps).
 
-**Interface:** hand-written tools over DirectIQ's official REST API, documented at https://directiq.github.io/rest-api-doc/ (base URL `https://restapi.directiq.com`). DirectIQ publishes no OpenAPI document and no remote MCP server. Paths, methods and body fields (`Email`, `FirstName`, `LastName`, campaign and template objects) follow that reference. Every mutation requires approval.
+The tools were not tried with a DirectIQ account. The tool list comes from DirectIQ's server, which shows it without a key.
 
-**Auth:** API key only (the API has no OAuth). Each account stores the DirectIQ user name and the API key; both are sent as the `user-name` and `api-key` headers. Find the key in the DirectIQ dashboard under My Account > Social Media & Integrations > API Integration. Health check: `GET /contactlists`.
+**Interface:** DirectIQ's official remote MCP server, `https://mcp.directiq.com/mcp`, documented at https://github.com/directiq/mcp.
+
+**Auth:** API key. In DirectIQ, go to Settings → API Keys and copy a key or generate a new one. It is sent only in the `x-api-key` header, to `mcp.directiq.com` and, for the account check, to `api.directiq.com`. The key has the full permissions of your DirectIQ account. DirectIQ says OAuth is planned.
+
+**Health check:** `GET https://api.directiq.com/v2/senders`. The MCP server connects with any key and refuses a wrong one only when a tool runs, so the check asks the API instead.
+
+**Approvals:** every tool that DirectIQ doesn't mark as read-only asks for approval, including sending email, scheduling campaigns, publishing pages and flows, and deleting. That is 55 of the 96 tools.
+
+**Known gaps:** [DirectIQ says](https://github.com/directiq/mcp/blob/main/docs/troubleshooting.md) that automation flows, landing pages, subscription forms, surveys and excluded domains are not released yet. Until they are, their 21 tools answer that the endpoint is not available. They start working without an update to this app.
 
 **Icon:** the envelope mark from DirectIQ's official logo (https://directiq.com/directiq-logo.svg), mark paths only.
-
-**Gaps:** the multipart bulk CSV upload endpoint (`POST /contacts/upload/{listId}`) is not exposed. The API has no endpoint for sending a single transactional message (that is SMTP relay), so there is no send-email tool. Responses are returned as the API's raw JSON.

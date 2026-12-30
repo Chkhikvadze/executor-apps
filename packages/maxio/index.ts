@@ -16,6 +16,7 @@ import {
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
+import { commaLists } from "./lists.js";
 import { siteOptions, siteUrl } from "./openapi.js";
 
 const maxio = defineProvider({
@@ -48,10 +49,11 @@ export default defineApp(
       await accountRouter(
         user?.accounts.maxio ?? [],
         (account) => {
+          const send = commaLists(fetch);
           const signed: typeof fetch = (input, init) => {
             const headers = new Headers(init?.headers);
             for (const [key, value] of Object.entries(account.headers())) headers.set(key, value);
-            return fetch(input, { ...init, headers });
+            return send(input, { ...init, headers });
           };
           return withApprovals(
             liveOpenapiRouter({ ...siteOptions(account.fields.site), cache, fetch: signed, signal, account }),

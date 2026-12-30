@@ -5,6 +5,7 @@ import {
   defineProvider,
   oauth2,
   object,
+  ResponseStatusError,
   router,
   secrets,
   string,
@@ -33,10 +34,19 @@ const convex = defineProvider({
     }),
   },
   async health({ account, fetch, signal }) {
-    const token = account.method === "oauth" ? account.fields.access_token : account.fields.token;
+    if (account.method === "apiKey") {
+      // The Convex CLI checks bearer credentials without requiring a team or deployment ID.
+      const response = await fetch("https://api.convex.dev/api/authorize", {
+        method: "HEAD",
+        signal,
+        headers: { Authorization: `Bearer ${account.fields.token}` },
+      });
+      if (response.status !== 200) throw new ResponseStatusError({ status: response.status });
+      return;
+    }
     const response = await fetch("https://api.convex.dev/v1/token_details", {
       signal,
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${account.fields.access_token}` },
     });
     await decodeJson(response, object({}));
   },

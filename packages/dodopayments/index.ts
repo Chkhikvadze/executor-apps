@@ -5,6 +5,7 @@ import {
   defineProvider,
   oauth2,
   object,
+  plain,
   router,
   secrets,
   string,
@@ -35,7 +36,7 @@ const dodopayments = defineProvider({
       label: "API key",
       fields: object({
         token: string({ minLength: 1 }),
-        environment: string({ minLength: 1 }),
+        environment: plain(string({ minLength: 1 })),
       }),
     }),
     // The hosted MCP server publishes OAuth metadata and dynamic client registration.

@@ -9,8 +9,8 @@ ngram's official remote MCP server, `https://mcp.ngram.com` (docs: https://www.n
 ## Auth
 
 - API key: create one in ngram under Settings -> API Keys (it starts with `ngs_`) and paste it. It is sent as `Authorization: Bearer`.
-- OAuth: the server publishes OAuth metadata with dynamic client registration (via Supabase auth), so no OAuth app needs creating. The Executor redirect URI is registered automatically through dynamic client registration (`registration_endpoint` on the Supabase auth server), so there is nothing to add by hand. Executor requests `offline_access`, which the Supabase authorization server advertises along with the `refresh_token` grant, so the short-lived access token can be refreshed.
-- Hosts: credentials go to `mcp.ngram.com` and to the Supabase auth host `dwklztaldfwaufscnqbw.supabase.co` (token exchange and refresh), so both are declared.
+- OAuth: the server publishes OAuth metadata with dynamic client registration (ngram signs people in through `brilliant-bean-30.authkit.app`), so no OAuth app needs creating. The Executor redirect URI is registered automatically through dynamic client registration (`registration_endpoint` on that server), so there is nothing to add by hand. Executor requests `offline_access`, which that server advertises along with the `refresh_token` grant, so the short-lived access token can be refreshed.
+- Hosts: credentials go to `mcp.ngram.com` and to the sign-in host `brilliant-bean-30.authkit.app` (token exchange and refresh), so both are declared.
 
 ## Known gaps
 

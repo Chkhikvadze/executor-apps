@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/equibles",
+  "description": "Financial market data from Equibles: stock, ETF, crypto, forex and commodity prices, financial statements, SEC filings, earnings call transcripts, analyst estimates, institutional 13F and insider filings, options, short interest, debt profiles and macro series.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Equibles"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.165",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}

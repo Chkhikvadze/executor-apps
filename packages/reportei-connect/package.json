@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/reportei-connect",
+  "description": "Manage ads, posts and metrics for multiple clients, each with their own accounts, through Reportei Connect's official MCP server.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Reportei Connect"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.165",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}

@@ -19,7 +19,7 @@ import { options } from "./openapi.js";
 // Blackboard Learn is hosted per institution. Only the hosts the provider declares are allowed,
 // because the application key and secret are sent to this host.
 const hostPattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9-]+)+$/;
-const allowedSuffixes = [".blackboard.com", ".blackboardcloud.com", ".blackboard.cn"];
+const allowedSuffixes = [".blackboard.com", ".blackboardchina.cn"];
 
 function hostOf(raw: string): string {
   const host = raw
@@ -29,7 +29,7 @@ function hostOf(raw: string): string {
     .replace(/\/.*$/, "");
   if (!hostPattern.test(host) || !allowedSuffixes.some((suffix) => host.endsWith(suffix)))
     throw new Error(
-      "Enter your Blackboard host, for example myschool.blackboard.com (*.blackboard.com, *.blackboardcloud.com or *.blackboard.cn).",
+      "Enter your Blackboard host, for example myschool.blackboard.com (*.blackboard.com or *.blackboardchina.cn).",
     );
   return host;
 }
@@ -58,7 +58,7 @@ async function exchange(fields: Fields, fetcher: Fetch, signal: AbortSignal | un
 
 const blackboard = defineProvider({
   name: "Blackboard",
-  hosts: ["*.blackboard.com", "*.blackboardcloud.com", "*.blackboard.cn"],
+  hosts: ["*.blackboard.com", "*.blackboardchina.cn"],
   auth: {
     // Create the application at https://developer.anthology.com and register it in the
     // institution's Learn instance (System Admin > REST API Integrations).

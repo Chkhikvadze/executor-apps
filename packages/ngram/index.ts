@@ -27,16 +27,14 @@ const headers = (account: Account) => ({
 
 const ngram = defineProvider({
   name: "ngram",
-  hosts: ["mcp.ngram.com", "dwklztaldfwaufscnqbw.supabase.co"],
+  hosts: ["mcp.ngram.com", "brilliant-bean-30.authkit.app"],
   auth: {
     apiKey: secrets({
       label: "API key",
       fields: object({ apiKey: string({ minLength: 1 }) }),
     }),
-    // The server publishes OAuth metadata with dynamic client registration (Supabase auth).
-    // The MCP resource advertises only openid/email/profile; the Supabase authorization server
-    // advertises offline_access and the refresh_token grant. Request it explicitly so the
-    // short-lived access token can be refreshed.
+    // The server names brilliant-bean-30.authkit.app as its authorization server, which offers dynamic client
+    // registration and refresh tokens. Both advertise offline_access.
     oauth: oauth2({ discover: url }),
   },
   health: (check) => mcpHealth(check, { url, headers: headers(check.account) }),

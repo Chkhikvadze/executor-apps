@@ -15,6 +15,7 @@ import {
 } from "apps";
 import { always } from "apps/operations/approval";
 import { icons } from "./icon.js";
+import { isCalendarResource } from "./resource.js";
 
 const root = "https://caldav.icloud.com/";
 
@@ -241,7 +242,7 @@ function client(account: Account, fetcher: typeof fetch, signal: AbortSignal | u
       `<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:prop><d:displayname/><d:resourcetype/><c:supported-calendar-component-set/><a:calendar-color/><c:calendar-description/><d:getctag/></d:prop></d:propfind>`,
     );
     return responses(xml)
-      .filter((block) => /<(?:\w+:)?calendar\s*\/>/.test(block))
+      .filter(isCalendarResource)
       .map((block) => ({
         url: new URL(tagText(block, "href") ?? "", base).toString(),
         name: tagText(block, "displayname") ?? null,

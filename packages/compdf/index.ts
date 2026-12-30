@@ -9,6 +9,7 @@ import {
   mutation,
   number,
   object,
+  plain,
   query,
   router,
   secrets,
@@ -39,7 +40,7 @@ const compdf = defineProvider({
   auth: {
     apiKey: secrets({
       label: "API key (public key)",
-      fields: object({ token: string({ minLength: 1 }), region: string().optional() }),
+      fields: object({ token: string({ minLength: 1 }), region: plain(string()).optional() }),
     }),
   },
   // Reading the asset balance is authenticated, read-only and free.

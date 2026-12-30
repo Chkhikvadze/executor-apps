@@ -1,4 +1,4 @@
-import { accountRouter, defineApp, defineProvider, object, router, secrets, string, toolAnnotations, withApprovals } from "apps";
+import { accountRouter, defineApp, defineProvider, object, plain, router, secrets, string, toolAnnotations, withApprovals } from "apps";
 import { mcpHealth, mcpRouter } from "apps/mcp";
 import { always } from "apps/operations/approval";
 import { icons } from "./icon.js";
@@ -24,7 +24,7 @@ const feathery = defineProvider({
   auth: {
     apiKey: secrets({
       label: "Admin API key and region (us, ca, eu, jp or au)",
-      fields: object({ token: string({ minLength: 1 }), region: string({ minLength: 1 }) }),
+      fields: object({ token: string({ minLength: 1 }), region: plain(string({ minLength: 1 })) }),
     }),
   },
   health: (check) =>

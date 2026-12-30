@@ -7,6 +7,7 @@ import {
   json,
   mutation,
   object,
+  plain,
   query,
   record,
   router,
@@ -30,7 +31,7 @@ const rudderstack = defineProvider({
       fields: object({
         token: string({ minLength: 1 }),
         // "us" (default) or "eu".
-        region: string().optional(),
+        region: plain(string()).optional(),
       }),
     }),
   },

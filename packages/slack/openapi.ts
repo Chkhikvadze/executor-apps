@@ -1,4 +1,5 @@
 import type { OpenapiToolNamesOptions } from "apps/openapi";
+import { messageTimePatches } from "./message-times.ts";
 
 // Slack's official Swagger 2.0 description, version 1.7.0 (slackapi/slack-api-specs). Every
 // operation names the `slackAuth` scheme; Slack accepts any token type as a bearer header.
@@ -45,6 +46,7 @@ export const options = {
   },
   oauth: [],
   patches: [
+    ...messageTimePatches,
     ...itemsPatches.map((path) => ({ op: "replace" as const, path, value: { type: "object" } })),
     ...["oauth.access","oauth.token","oauth.v2.access"].map((method) => ({
       op: "remove" as const,

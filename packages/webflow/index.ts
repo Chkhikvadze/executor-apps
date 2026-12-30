@@ -13,6 +13,7 @@ import {
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
+import { numberedLists } from "./lists.js";
 import { options } from "./openapi.js";
 
 // Webflow documents every introspect field as optional, but every example (OAuth and site token) carries authorization.id.
@@ -80,8 +81,9 @@ export default defineApp(
       await accountRouter(
         user?.accounts.webflow ?? [],
         (account) =>
-          withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-            tool.kind === "mutation" ? always() : undefined,
+          withApprovals(
+            liveOpenapiRouter({ ...options, cache, fetch: numberedLists(fetch), signal, account }),
+            (tool) => (tool.kind === "mutation" ? always() : undefined),
           ),
         { signal },
       ),

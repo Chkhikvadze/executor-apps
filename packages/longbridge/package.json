@@ -7,7 +7,7 @@
     "title": "Longbridge"
   },
   "dependencies": {
-    "apps": "0.0.1-beta.140",
+    "apps": "0.0.1-beta.165",
     "@modelcontextprotocol/sdk": "1.32.1"
   }
 }

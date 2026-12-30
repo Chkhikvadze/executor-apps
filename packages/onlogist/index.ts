@@ -6,6 +6,7 @@ import {
   json,
   mutation,
   object,
+  plain,
   query,
   record,
   router,
@@ -40,7 +41,7 @@ const onlogist = defineProvider({
       fields: object({
         token: string({ minLength: 1 }),
         // "production" (portal.onlogist.com, default) or "sandbox" (dev.portal.onlogist.com).
-        environment: string().optional(),
+        environment: plain(string()).optional(),
       }),
     }),
   },

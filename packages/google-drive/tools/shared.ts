@@ -130,6 +130,36 @@ const nextStep: Readonly<Record<number, string>> = {
   429: "Google is rate limiting this account: wait a minute before retrying.",
 };
 
+/** How long a read waits before its one retry, after Google refused it for being too fast. */
+const retryAfter = 2_000;
+const pause = (signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const stop = () => (clearTimeout(timer), reject(signal.reason));
+    const timer = setTimeout(() => (signal.removeEventListener("abort", stop), resolve()), retryAfter);
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+  });
+
+/**
+ * Sends a request and gives the status to report. Google also answers 403 when an account is used too
+ * fast, and says so only in the body's reason; that is reported as the 429 it is, not as a missing
+ * permission. A read refused like this is sent once more; a change never is.
+ */
+const limited = async (signal: AbortSignal, isRead: boolean, send: () => Promise<Response>): Promise<{ readonly response: Response; readonly status: number }> => {
+  const attempt = async () => {
+    const response = await send();
+    if (response.ok) return { response, status: response.status };
+    // A refusal's body is read or given up, so that its connection is free again.
+    if (response.status !== 403) await response.body?.cancel().catch(() => {});
+    const tooFast = response.status === 403 && /"(rateLimitExceeded|userRateLimitExceeded|RATE_LIMIT_EXCEEDED)"/.test(await response.text().catch(() => ""));
+    return { response, status: tooFast ? 429 : response.status };
+  };
+  const first = await attempt();
+  if (first.status !== 429 || !isRead) return first;
+  await pause(signal);
+  return attempt();
+};
+
 /** A non-2xx answer from Google: the status and a next step, never the response body. */
 export class GoogleError extends Error {
   constructor(
@@ -143,7 +173,10 @@ export class GoogleError extends Error {
   }
 }
 
-/** Calls a Google JSON API with the target's token. `search` values left undefined are omitted. */
+/**
+ * Calls a Google JSON API with the target's token. `search` values left undefined are omitted. A read
+ * refused for being too fast is tried once more; a change is never sent twice.
+ */
 export const google = async (
   ctx: Base,
   target: Target,
@@ -162,28 +195,33 @@ export const google = async (
     if (value === undefined) continue;
     for (const item of Array.isArray(value) ? value : [value]) address.searchParams.append(key, String(item));
   }
-  const response = await ctx.fetch(address.toString(), {
-    method: init.method ?? "GET",
-    signal: ctx.signal,
-    headers: {
-      Authorization: `Bearer ${target.account.fields.access_token}`,
-      ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-      ...init.headers,
-    },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
-  if (!response.ok) throw new GoogleError(response.status, init.hints?.[response.status]);
+  const method = init.method ?? "GET";
+  const { response, status } = await limited(ctx.signal, method === "GET", () =>
+    ctx.fetch(address.toString(), {
+      method,
+      signal: ctx.signal,
+      headers: {
+        Authorization: `Bearer ${target.account.fields.access_token}`,
+        ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+        ...init.headers,
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    }),
+  );
+  if (!response.ok) throw new GoogleError(status, init.hints?.[status]);
   if (response.status === 204) return {};
   return decodeJson(response, json());
 };
 
 /** Fetches a body as text, for exports and downloads. */
 export const googleText = async (ctx: Base, target: Target, url: string): Promise<string> => {
-  const response = await ctx.fetch(url, {
-    signal: ctx.signal,
-    headers: { Authorization: `Bearer ${target.account.fields.access_token}` },
-  });
-  if (!response.ok) throw new GoogleError(response.status);
+  const { response, status } = await limited(ctx.signal, true, () =>
+    ctx.fetch(url, {
+      signal: ctx.signal,
+      headers: { Authorization: `Bearer ${target.account.fields.access_token}` },
+    }),
+  );
+  if (!response.ok) throw new GoogleError(status);
   return response.text();
 };
 
@@ -239,8 +277,11 @@ export const htmlToText = (html: string) =>
     )
     .replace(/<[^>]+>/g, "")
     .replace(/&(#x?[0-9a-f]+|\w+);/gi, (match, code: string) => {
-      if (code.startsWith("#x") || code.startsWith("#X")) return String.fromCodePoint(parseInt(code.slice(2), 16));
-      if (code.startsWith("#")) return String.fromCodePoint(parseInt(code.slice(1), 10));
+      if (code.startsWith("#")) {
+        const point = /^#x/i.test(code) ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+        // Not a character (past the last code point, or no number): keep it as written.
+        return point <= 0x10ffff ? String.fromCodePoint(point) : match;
+      }
       return entities[code.toLowerCase()] ?? match;
     })
     .replace(/[ \t]+\n/g, "\n")

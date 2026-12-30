@@ -7,7 +7,7 @@
     "title": "Cloudflare"
   },
   "dependencies": {
-    "apps": "0.0.1-beta.151",
+    "apps": "0.0.1-beta.165",
     "@modelcontextprotocol/sdk": "1.32.1"
   }
 }

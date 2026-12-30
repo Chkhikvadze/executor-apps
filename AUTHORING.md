@@ -82,6 +82,12 @@ say in the README when a detail could not be confirmed there.
   labels on existing apps. `scripts/check.sh` lists the existing packages whose long labels stay
   as they are.
 - Declare `hosts` with every host credentials go to.
+- Mark a field that is not secret, such as a region, an environment or a server's
+  host, with `plain(...)`. The app gets every other string field as an opaque
+  value: it can send it, but not compare it or build a host name from it.
+  Do it when the app is first written: the mark is part of the provider's
+  identity, like its label, so adding it to a published app makes people
+  connect their accounts again.
 - Give the provider a `health` check on a read-only current-user/account
   endpoint, decoding only fields that are always present (the schema builders
   have no optional or nullable). For MCP providers use `mcpHealth`.
@@ -93,11 +99,17 @@ say in the README when a detail could not be confirmed there.
 - `package.json`: `"name": "@executor.sh/<id>"`, `description`,
   `"private": true`, `"type": "module"`, `"executor": { "title": "<Product name>" }`,
   `dependencies.apps` exactly `0.0.1-beta.140` (plus `graphql` `16.11.0` or
-  `@modelcontextprotocol/sdk` `1.32.1` when used). A package that needs an
-  option from a later version pins that version and is listed in
-  `scripts/check.sh`: `linkedin` and `linkedinads` pin `0.0.1-beta.142` for
-  `pkce: false`, and `cloudflare` pins `0.0.1-beta.151`, which keeps its
-  large OpenAPI document within the Worker memory limit. The root `apps`
+  `@modelcontextprotocol/sdk` `1.32.1` when used). A package that imports
+  `apps/mcp` pins `0.0.1-beta.165` or later instead, except `oneup`,
+  `clickhouse` and `aws-marketplace`; `scripts/check.sh` says why.
+  `0.0.1-beta.164` sends a tool call a second time when the server answers the
+  first with a 401 or 403, so an action such as publishing a post could run
+  twice. A package that needs an option from
+  a later version pins that version and is listed in `scripts/check.sh`:
+  `linkedin` and `linkedinads` pin `0.0.1-beta.142` for `pkce: false`, `autumn`
+  and `twitter` pin `0.0.1-beta.158`, which quotes the message a service states
+  when it refuses a call, and `exa` and `linkup` pin `0.0.1-beta.159`, which
+  loads definitions that repeat a plain `id` in their schemas. The root `apps`
   devDependency, which `tsc -p .` checks every package against, is the latest
   version any package pins.
 - `index.ts`: declares the icons beside the accounts,
@@ -153,7 +165,10 @@ packages besides typecheck and deploy.
 ## Verify
 
 Run `scripts/check.sh <id>`. It typechecks the package, compiles an OpenAPI
-document and reports tool counts, and deploys to the throwaway local Executor.
+document and reports tool counts, and deploys to a throwaway local Executor that
+it starts and deletes itself. It refuses to run while `EXECUTOR_HOST` is set. Never
+test-deploy with `executor apps create` or `executor apps deploy` directly: they use
+the machine's saved sign-in, which can be someone's real organization.
 An OpenAPI package with zero tools, or with many skipped operations you have not
 explained, is not done. Large `multiple_hosts` skips usually mean the spec
 spans several origins; note them in the README.

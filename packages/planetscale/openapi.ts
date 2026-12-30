@@ -16,10 +16,10 @@ export const options = {
         },
       },
     },
-    serviceToken: { type: "apiKey", name: "Authorization", in: "header" },
+    service_token: { type: "apiKey", name: "Authorization", in: "header" },
   },
-  methods: { token: [{ scheme: "serviceToken", field: "token", part: "value", prefix: "" }] },
+  methods: { token: [{ scheme: "service_token", field: "token", part: "value", prefix: "" }] },
   oauth: ["oauth2"],
   patches: [{ op: "remove", path: "/security" }],
-  fallbackSecurity: [{ oauth2: [] as string[] }, { serviceToken: [] as string[] }] as { [x: string]: string[] }[],
+  fallbackSecurity: [{ oauth2: [] as string[] }, { service_token: [] as string[] }] as { [x: string]: string[] }[],
 } satisfies OpenapiToolNamesOptions;

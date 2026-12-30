@@ -6,6 +6,7 @@ import {
   json,
   mutation,
   object,
+  plain,
   query,
   record,
   router,
@@ -29,7 +30,7 @@ const workramp = defineProvider({
       fields: object({
         token: string({ minLength: 1 }),
         // app.workramp.com for US accounts, app.eu.workramp.com for EU accounts.
-        hostname: string({ minLength: 1 }).default("app.workramp.com"),
+        hostname: plain(string({ minLength: 1 })).default("app.workramp.com"),
       }),
     }),
   },

@@ -1,10 +1,11 @@
 {
   "name": "@executor.sh/directiq",
-  "description": "DirectIQ email marketing: contacts, contact lists, campaigns, templates, sender addresses and campaign reports.",
+  "description": "Email marketing with DirectIQ: contacts, lists, segments, campaigns and reports, templates, senders and transactional email, through DirectIQ's official remote MCP server.",
   "private": true,
   "type": "module",
   "dependencies": {
-    "apps": "0.0.1-beta.140"
+    "apps": "0.0.1-beta.165",
+    "@modelcontextprotocol/sdk": "1.32.1"
   },
   "executor": {
     "title": "DirectIQ"

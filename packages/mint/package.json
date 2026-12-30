@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/mint",
+  "description": "Find free CC0 3D models, and make 3D models, worlds, materials and asset packs from text or images, through Mint's official MCP server.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Mint"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.165",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}

@@ -14,7 +14,7 @@ import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
 import { options } from "./openapi.js";
 
-const SUFFIXES = [".okta.com", ".oktapreview.com", ".okta-emea.com", ".okta-gov.com", ".okta.mil", ".trex-govcloud.com"];
+const SUFFIXES = [".okta.com", ".oktapreview.com", ".okta-emea.com", ".okta-gov.com", ".okta.mil"];
 
 // Credentials only ever go to the account's own Okta org, which must be on an official Okta domain.
 function originOf(raw: string): string {

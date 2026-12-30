@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { calendar } from "./tools/calendar.ts";
 import { gmail } from "./tools/gmail.ts";
 import { approvalElicitation } from "apps/contracts";
-import { base64url, decodeBody, parseTime, type Source } from "./tools/shared.ts";
+import { base64url, decodeBody, googleText, parseTime, type Source } from "./tools/shared.ts";
 
 const self = "user@example.com";
 const source: Source = {
@@ -1074,4 +1074,99 @@ test("updateDraft says when a new subject may take a reply draft out of its thre
   const result = await run(gmailTools.updateDraft, ctx, { draftId: "d4", to: ["alex@example.com"], subject: "Budget", body: "Revised text" });
   assert.match(mimeOf(calls[1]!), /^In-Reply-To: <orig-1@example\.com>\r\n/m);
   assert.match(result.warning, /subject no longer matches the thread's \("Re: Plan"\), so Gmail may show this draft as a new conversation/);
+});
+
+test("readMessage, readThread and readDraft skip a blank part and return the text the message has", async () => {
+  const alternativeOf = (...parts: Piece[]) => ({ type: "multipart/alternative", parts });
+  const mixed = (...parts: Piece[]) => ({ type: "multipart/mixed", parts });
+  const html = htmlOnly("<p>example</p>");
+  const cases: readonly (readonly [string, Piece, string])[] = [
+    ["empty plain part", alternative("", "<p>example</p>"), "example"],
+    ["CRLF plain part", alternative("\r\n", "<p>example</p>"), "example"],
+    ["spaces, tabs and no-break spaces", alternative(" \t\u00a0\r\n ", "<p>example</p>"), "example"],
+    ["plain part with text is still preferred", alternative(" plain \n", "<p>example</p>"), "plain"],
+    ["nested containers", mixed(alternativeOf(plainOnly("\r\n"), { type: "multipart/related", parts: [html] }), pdf), "example"],
+    ["a list footer does not replace the HTML body", mixed(alternative("\r\n", "<p>example</p>"), plainOnly("list footer")), "example"],
+    ["blank plain part before a nested body", mixed(plainOnly("\n"), alternative("example", "<p>example</p>")), "example"],
+    ["blank plain part before another, no HTML", mixed(plainOnly("\n"), plainOnly("second")), "second"],
+    ["blank HTML part before another", mixed(htmlOnly("<br>"), html), "example"],
+    ["character references that name no character", alternative("\r\n", "<p>&#65;&#x42; &#9999999; &#fa;</p>"), "AB &#9999999; &#fa;"],
+    ["only the first HTML part with text is read", mixed(html, htmlOnly("<p>footer &#9999999;</p>")), "example"],
+    ["both parts blank", alternative("\r\n", "<p>&nbsp;</p><br>"), ""],
+    ["blank plain part only", plainOnly(" \r\n"), ""],
+    ["HTML only", html, "example"],
+  ];
+  for (const [name, top, body] of cases) {
+    const draft = fakeDraft("blank", addressed(), top);
+    const { ctx } = google({
+      "GET /gmail/v1/users/me/labels": () => ({ labels: [] }),
+      "GET /gmail/v1/users/me/messages/m1": () => draft.message,
+      "GET /gmail/v1/users/me/threads/t1": () => ({ messages: [draft.message] }),
+      "GET /gmail/v1/users/me/drafts/d9": draft,
+    });
+    assert.equal((await run(gmailTools.readMessage, ctx, { messageId: "m1" })).body, body, `readMessage: ${name}`);
+    assert.equal((await run(gmailTools.readThread, ctx, { threadId: "t1" })).messages[0].body, body, `readThread: ${name}`);
+    assert.equal((await run(gmailTools.readDraft, ctx, { draftId: "d9" })).body, body, `readDraft: ${name}`);
+  }
+});
+
+// Google answers 403, not 429, when an account is used too fast; only the body's reason tells it apart.
+const tooFast = (reason: string) => () => new Response(JSON.stringify({ error: { code: 403, message: privateBody, errors: [{ reason, message: privateBody }] } }), { status: 403 });
+const refuses = async (action: Promise<unknown>, pattern: RegExp) => {
+  const error = await action.then(() => assert.fail("it did not fail"), (cause: unknown) => String((cause as { cause?: unknown }).cause ?? cause) + String(cause));
+  assert.match(error, pattern);
+  assert.ok(!error.includes(privateBody), "Google's reply must stay out of the error");
+};
+
+test("a read refused for being too fast is tried once more, then says to wait a minute", async () => {
+  const path = "/gmail/v1/users/me/messages/m1";
+  const recovers = async (reason: string) => {
+    let answers = 0;
+    const message = { id: "m1", threadId: "t1", labelIds: [], payload: { headers: [] } };
+    const once = google({ [`GET ${path}`]: () => (answers++ === 0 ? tooFast(reason)() : message), "GET /gmail/v1/users/me/labels": () => ({ labels: [] }) });
+    assert.equal((await run(gmail(source).tools.readMessage, once.ctx, { messageId: "m1" })).messageId, "m1");
+    assert.equal(once.calls.filter((call) => call.path === path).length, 2);
+  };
+  const always = google({ [`GET ${path}`]: tooFast("userRateLimitExceeded"), "GET /gmail/v1/users/me/labels": () => ({ labels: [] }) });
+  await Promise.all([
+    recovers("rateLimitExceeded"),
+    recovers("userRateLimitExceeded"),
+    refuses(run(gmail(source).tools.readMessage, always.ctx, { messageId: "m1" }), /Google answered 429.*wait a minute before retrying/),
+  ]);
+  assert.equal(always.calls.filter((call) => call.path === path).length, 2);
+});
+
+test("a send refused for being too fast is never sent again", async () => {
+  const path = "/gmail/v1/users/me/messages/send";
+  const { calls, ctx } = google({ [`POST ${path}`]: tooFast("rateLimitExceeded") });
+  await refuses(run(gmail(source).tools.send, ctx, { to: ["ann@example.com"], subject: "Hi", body: "Hi" }), /Google answered 429.*wait a minute before retrying/);
+  assert.equal(calls.filter((call) => call.path === path).length, 1);
+});
+
+test("a missing permission is not taken for a usage limit, nor tried again", async () => {
+  const path = "/gmail/v1/users/me/messages/m1";
+  const { calls, ctx } = google({ [`GET ${path}`]: tooFast("insufficientPermissions"), "GET /gmail/v1/users/me/labels": () => ({ labels: [] }) });
+  await refuses(run(gmail(source).tools.readMessage, ctx, { messageId: "m1" }), /Google answered 403.*missing a permission/);
+  assert.equal(calls.filter((call) => call.path === path).length, 1);
+});
+
+test("a file export refused for being too fast is tried once more", async () => {
+  let answers = 0;
+  const refusal = new Response("{}", { status: 429 });
+  const ctx = { signal: new AbortController().signal, fetch: async () => (answers++ === 0 ? refusal : new Response("text")) };
+  const target = { account: { id: "acc_test", fields: { access_token: "token-1" } }, email: self };
+  assert.equal(await googleText(ctx as never, target, "https://www.googleapis.com/drive/v3/files/f1/export"), "text");
+  assert.equal(answers, 2);
+  assert.ok(refusal.bodyUsed, "the refusal's body was left open");
+});
+
+test("cancelling while a read waits to try again stops it", async () => {
+  const stop = new AbortController();
+  let answers = 0;
+  const ctx = { signal: stop.signal, fetch: async () => (answers++, new Response("{}", { status: 429 })) };
+  const target = { account: { id: "acc_test", fields: { access_token: "token-1" } }, email: self };
+  const reading = googleText(ctx as never, target, "https://www.googleapis.com/drive/v3/files/f1/export");
+  setTimeout(() => stop.abort(new Error("stopped")), 50);
+  await assert.rejects(reading, /stopped/);
+  assert.equal(answers, 1);
 });

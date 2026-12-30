@@ -8,6 +8,7 @@ import {
   mutation,
   number,
   object,
+  plain,
   query,
   router,
   secrets,
@@ -29,7 +30,7 @@ const lastpass = defineProvider({
     // generated in the Admin Console under Advanced > Enterprise API are sent in each request body.
     provisioningHash: secrets({
       label: "Account number (CID), provisioning hash and region (us or eu; leave empty for us)",
-      fields: object({ cid: string({ minLength: 1 }), provhash: string({ minLength: 1 }), region: string().optional() }),
+      fields: object({ cid: plain(string({ minLength: 1 })), provhash: string({ minLength: 1 }), region: plain(string()).optional() }),
     }),
   },
   async health({ account, fetch, signal }) {

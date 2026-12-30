@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Checks one package: typecheck, OpenAPI compile (when it has openapi.ts), and a deploy
-# to the throwaway local Executor. Usage: scripts/check.sh <package>
+# Checks one package: typecheck, OpenAPI compile (when it has openapi.ts), and a deploy to a
+# throwaway local Executor that deploy.sh starts and deletes.
+# Usage: scripts/check.sh [--no-deploy] <package>   (ci-packages.sh deploys many at once itself)
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
+deploy=yes
+if [ "${1:-}" = "--no-deploy" ]; then deploy=no; shift; fi
 name="$1"
 dir="$root/packages/$name"
 [ -f "$dir/index.ts" ] && [ -f "$dir/package.json" ] && [ -f "$dir/icon.ts" ] || { echo "$name: missing index.ts, package.json or icon.ts"; exit 1; }
@@ -11,10 +14,29 @@ apps="0.0.1-beta.140"
 case "$name" in
   # pkce: false, first in 0.0.1-beta.142: LinkedIn refuses a token request carrying code_verifier.
   linkedin|linkedinads) apps="0.0.1-beta.142" ;;
-  # 0.0.1-beta.151 keeps a downloaded JSON document's text ASCII: Cloudflare's 30 MB document,
-  # with a few hundred non-ASCII characters, otherwise exceeds the 128 MB Worker memory limit.
-  cloudflare) apps="0.0.1-beta.151" ;;
+  # 0.0.1-beta.158 quotes the message a service states when it refuses a call with a 403 or an
+  # undocumented 4xx. Autumn and X documents declare neither.
+  # Gmail states what Google's own Gmail server cannot do in the same way.
+  autumn|twitter|gmail) apps="0.0.1-beta.158" ;;
+  # 0.0.1-beta.159 loads API definitions that repeat a plain id in their schemas, as both do.
+  exa|linkup) apps="0.0.1-beta.159" ;;
 esac
+# A package that connects to an MCP server pins 0.0.1-beta.165 or later. Apps keep the server's
+# session open between calls from 0.0.1-beta.164, which sends a tool call a second time when the
+# server answers the first with a 401 or 403.
+mcp=165
+case "$name" in
+  # OneUp takes its API key in the server's URL, ClickHouse in a base64 header. The app sees either
+  # as a new value on every call, so a session kept for the next call would not be found and would
+  # stay open on the server. AWS Marketplace answers a session it does not know with a 400 whose
+  # words apps does not recognize, so it would not connect again.
+  oneup|clickhouse|aws-marketplace) mcp="" ;;
+esac
+if [ -n "$mcp" ] && grep -rqE --include='*.ts' "[\"']apps/mcp[\"'/]" "$dir"; then
+  apps="0.0.1-beta.$mcp"
+  pinned="$(jq -r '.dependencies.apps // ""' "$dir/package.json")"
+  if [[ "$pinned" =~ ^0\.0\.1-beta\.([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" -ge "$mcp" ]; then apps="$pinned"; fi
+fi
 jq -e --arg n "@executor.sh/$name" --arg apps "$apps" '.name == $n and (.executor.title | type == "string") and (.dependencies.apps == $apps)' "$dir/package.json" >/dev/null \
   || { echo "$name: package.json needs name @executor.sh/$name, executor.title and apps $apps"; exit 1; }
 # defineApp rejects more than 8 icons or more than 32 KiB of them when the package loads.
@@ -41,4 +63,5 @@ echo "$name: typecheck ok"
 if [ -f "$dir/openapi.ts" ]; then
   (cd "$root" && node scripts/tools.ts "$name" 2>&1 | grep -v 'extra certs') || exit 1
 fi
-"$root/scripts/deploy.sh" "$name"
+[ "$deploy" = yes ] || exit 0
+exec "$root/scripts/deploy.sh" "$name"

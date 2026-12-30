@@ -8,6 +8,7 @@ import {
   mutation,
   number,
   object,
+  plain,
   query,
   record,
   router,
@@ -39,7 +40,7 @@ const jotform = defineProvider({
   auth: {
     apiKey: secrets({
       label: "API key",
-      fields: object({ token: string({ minLength: 1 }), region: string({ minLength: 1 }) }),
+      fields: object({ token: string({ minLength: 1 }), region: plain(string({ minLength: 1 })) }),
     }),
   },
   async health({ account, fetch, signal }) {

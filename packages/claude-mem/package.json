@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/claude-mem",
+  "description": "Search and save the coding memory synced to a Claude-Mem cloud account, through Claude-Mem's official MCP server.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Claude-Mem"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.165",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}

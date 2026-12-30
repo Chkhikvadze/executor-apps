@@ -7,6 +7,7 @@ import {
   mutation,
   number,
   object,
+  plain,
   query,
   record,
   router,
@@ -66,9 +67,9 @@ const identitycheck = defineProvider({
     credentials: secrets({
       label: "iDCHECK.IO account login",
       fields: object({
-        environment: string({ minLength: 1 }),
+        environment: plain(string({ minLength: 1 })),
         client_id: string({ minLength: 1 }),
-        username: string({ minLength: 1 }),
+        username: plain(string({ minLength: 1 })),
         password: string({ minLength: 1 }),
       }),
     }),

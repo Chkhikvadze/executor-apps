@@ -13,6 +13,6 @@ REST application key and secret (`secrets`): the Blackboard host (for example `m
 ## Known gaps
 
 - OAuth 2.0 three-legged (act as the signed-in user) is not offered. Its authorize and token endpoints are per institution (`https://<host>/learn/api/public/v1/oauth2/authorizationcode` and `/token`), which a provider with fixed URLs cannot declare, and it also needs an application registered in the institution's Learn.
-- Only `*.blackboard.com`, `*.blackboardcloud.com` and `*.blackboard.cn` hosts are allowed; self-hosted Learn on a custom domain is not supported, and the code rejects other hosts so credentials are only sent to these domains.
+- Only `*.blackboard.com` and `*.blackboardchina.cn` hosts are allowed; self-hosted Learn on a custom domain is not supported, and the code rejects other hosts so credentials are only sent to these domains.
 - Responses are typed as far as the Swagger document describes them. Ally and Student APIs are separate Anthology products and are not included.
 - List endpoints return one page; pass the `offset` from `paging.nextPage` to continue.

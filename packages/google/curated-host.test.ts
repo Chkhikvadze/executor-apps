@@ -94,6 +94,10 @@ const packages = [
   { name: "google-calendar", tool: (_: string, name: string) => name, products: ["calendar"] },
 ] as const;
 
+/** The gmail package's one read that asks Google's own server whether it takes the account. */
+const asksTheWay = (request: Recorded) =>
+  request.host === "gmailmcp.googleapis.com" && JSON.parse(request.body.toString()).params.name === "list_labels";
+
 for (const pkg of packages) {
   describe(`curated writes through the host in ${pkg.name}`, () => {
     let host: Host;
@@ -112,7 +116,7 @@ for (const pkg of packages) {
       assert.equal(host.requests.length, before, `${tool} reached Google before approval`);
       const approved = await host.call(tool, input, { approve: true });
       assert.ok(approved.ok, `${tool} failed: ${JSON.stringify(approved)}`);
-      const sent = host.requests.slice(before);
+      const sent = host.requests.slice(before).filter((request) => !asksTheWay(request));
       for (const request of sent) assert.equal(request.authorization, `Bearer ${token}`);
       return { result: approved.value, sent: sent.filter((request) => request.method !== "GET") };
     };
@@ -210,7 +214,7 @@ for (const pkg of packages) {
         assert.ok(read.ok, JSON.stringify(read));
         const send = read.value.send;
         const tool = pkg.tool("gmail", "sendDraft");
-        const posts = () => host.requests.filter((request) => request.method === "POST").length;
+        const posts = () => host.requests.filter((request) => request.method === "POST" && !asksTheWay(request)).length;
         const before = posts();
 
         // An approval of the draft as read does not cover a call that shows something else.

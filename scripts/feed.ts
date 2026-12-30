@@ -39,6 +39,10 @@ interface Entry {
 }
 
 const listings = JSON.parse(readFileSync(join(root, "catalog/apps.json"), "utf8")) as Listing[];
+// Executor identifies a catalog app by its id, so its Add app page misdraws a feed that repeats one.
+const ids = listings.map(({ id }) => id);
+const repeated = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+if (repeated.length > 0) throw new Error(`catalog/apps.json lists more than once: ${repeated.join(", ")}`);
 
 const files = (dir: string, base = dir): string[] =>
   readdirSync(dir).flatMap((name) => {

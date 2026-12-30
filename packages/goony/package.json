@@ -1,0 +1,11 @@
+{
+  "name": "@executor.sh/goony",
+  "description": "Plan your week in Goony. Fit tasks around appointments, track deadlines, set reminders and reschedule unfinished work.",
+  "private": true,
+  "type": "module",
+  "executor": { "title": "Goony" },
+  "dependencies": {
+    "apps": "0.0.1-beta.165",
+    "@modelcontextprotocol/sdk": "1.32.1"
+  }
+}

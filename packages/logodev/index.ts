@@ -24,11 +24,11 @@ const logodev = defineProvider({
     }),
   },
   async health({ account, fetch, signal }) {
-    const response = await fetch("https://api.logo.dev/v2/search?q=stripe", {
+    const response = await fetch("https://api.logo.dev/v2/account", {
       signal,
       headers: { Authorization: `Bearer ${account.fields.token}` },
     });
-    await decodeJson(response, object({}));
+    await decodeJson(response, object({ data: object({}) }));
   },
 });
 

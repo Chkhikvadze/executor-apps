@@ -12,6 +12,7 @@ import {
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
+import { commaLists } from "./lists.js";
 import { options } from "./openapi.js";
 
 const quo = defineProvider({
@@ -41,8 +42,9 @@ export default defineApp(
       await accountRouter(
         user?.accounts.quo ?? [],
         (account) =>
-          withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-            tool.kind === "mutation" ? always() : undefined,
+          withApprovals(
+            liveOpenapiRouter({ ...options, cache, fetch: commaLists(fetch), signal, account }),
+            (tool) => (tool.kind === "mutation" ? always() : undefined),
           ),
         { signal },
       ),

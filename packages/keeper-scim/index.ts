@@ -9,6 +9,7 @@ import {
   mutation,
   number,
   object,
+  plain,
   query,
   router,
   secrets,
@@ -46,7 +47,7 @@ const keeper = defineProvider({
       fields: object({
         token: string({ minLength: 1 }),
         node: string({ minLength: 1 }),
-        region: string().default("keepersecurity.com"),
+        region: plain(string()).default("keepersecurity.com"),
       }),
     }),
   },

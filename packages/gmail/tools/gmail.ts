@@ -95,15 +95,21 @@ const parts = (payload: Part | undefined) => {
 const text = (part: Part | undefined) => (part?.body?.data ? decodeBody(part.body.data, charset(part)) : undefined);
 
 /**
- * The message text: its first text/plain part, else its HTML part as text. Attachments are listed, not
- * read; each names its message, so it can be passed to the attachment tool as it is.
+ * The message text: its first text/plain part, unless that is blank, else its HTML as text, else any
+ * later text/plain part (often only a list footer, so HTML goes first). Attachments are listed, not read;
+ * each names its message, so it can be passed to the attachment tool as it is.
  */
 const content = (messageId: string, payload: Part | undefined) => {
   const found = parts(payload);
-  const plain = text(found.plain[0]);
-  const html = text(found.html[0]);
+  const plain = found.plain.map((part) => (text(part) ?? "").trim());
+  const html = () => {
+    for (const part of found.html) {
+      const shown = htmlToText(text(part) ?? "");
+      if (shown) return shown;
+    }
+  };
   return {
-    body: (plain ?? (html === undefined ? "" : htmlToText(html))).trim(),
+    body: plain[0] || html() || plain.find(Boolean) || "",
     attachments: found.attachments.map((attachment) => ({ messageId, ...attachment })),
   };
 };
@@ -135,7 +141,7 @@ const full = (target: Target, message: Message, names: Map<string, string>) => (
 });
 
 /** Resolves label names or IDs, case-insensitively, to IDs. */
-const labelIds = (names: Map<string, string>, wanted: readonly string[]) => {
+export const labelIds = (names: Map<string, string>, wanted: readonly string[]) => {
   const byName = new Map([...names].map(([id, name]) => [name.toLowerCase(), id]));
   return wanted.map((label) => {
     const id = names.has(label) ? label : byName.get(label.toLowerCase());
@@ -156,7 +162,7 @@ const Compose = {
   replyAll: boolean().optional(),
   from: string().optional(),
 };
-type ComposeInput = {
+export type ComposeInput = {
   readonly account?: string;
   readonly to?: readonly string[];
   readonly cc?: readonly string[];
@@ -169,12 +175,12 @@ type ComposeInput = {
   readonly from?: string;
 };
 
-const addresses = (value: string | undefined) =>
+export const addresses = (value: string | undefined) =>
   (value ?? "")
     .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
     .map((item) => item.trim())
     .filter(Boolean);
-const bare = (address: string) => (/<([^>]+)>/.exec(address)?.[1] ?? address).trim().toLowerCase();
+export const bare = (address: string) => (/<([^>]+)>/.exec(address)?.[1] ?? address).trim().toLowerCase();
 
 /** The reply headers that tie a message to the one it answers. */
 interface ReplyHeaders {
@@ -702,8 +708,84 @@ const SendFields = {
   version: string({ minLength: 1 }),
 };
 
+/** A change to threads: label names or IDs from the caller, and the system labels its flags stand for. */
+export interface ThreadChange {
+  readonly threadIds: readonly string[];
+  readonly addLabels: readonly string[];
+  readonly removeLabels: readonly string[];
+  readonly addSystem: readonly string[];
+  readonly removeSystem: readonly string[];
+  readonly trash: boolean;
+}
+
+/**
+ * Another way to reach some of the accounts, such as Google's own Gmail server. Each function
+ * returns what its tool returns; `notes` collects what a list leaves out. A package without one
+ * sends every call to the Gmail API.
+ */
+export interface GmailServer {
+  readonly search: (ctx: Base, target: Target, query: string, max: number, notes: string[]) => Promise<any[]>;
+  readonly readThread: (ctx: Base, target: Target, threadId: string) => Promise<object>;
+  readonly readMessage: (ctx: Base, target: Target, messageId: string) => Promise<object>;
+  readonly labels: (ctx: Base, target: Target) => Promise<any[]>;
+  readonly send: (ctx: WriteContext, target: Target, input: ComposeInput) => Promise<object>;
+  readonly draft: (ctx: WriteContext, target: Target, input: ComposeInput) => Promise<object>;
+  readonly drafts: (ctx: Base, target: Target, query: string | undefined, max: number, notes: string[]) => Promise<any[]>;
+  readonly readDraft: (ctx: Base, target: Target, draftId: string) => Promise<object>;
+  readonly updateDraft: (ctx: WriteContext, target: Target, draftId: string, input: ComposeInput) => Promise<object>;
+  readonly modify: (ctx: WriteContext, target: Target, change: ThreadChange) => Promise<object>;
+  readonly cannotSendDraft: () => Error;
+  readonly cannotDeleteDraft: () => Error;
+  readonly cannotOpenAttachment: () => Error;
+}
+
+/** Which accounts go through `server`. */
+export interface Through {
+  readonly server: GmailServer;
+  readonly takes: (ctx: Base, target: Target) => Promise<boolean>;
+}
+
 /** The curated tools and their router's metadata; `source` names the package's accounts. */
-export const gmail = (source: Source) => ({
+export const gmail = (source: Source, through?: Through) => {
+  /** The server that serves this account, if one does. */
+  const serverFor = async (ctx: Base, target: Target) => ((await through?.takes(ctx, target)) ? through?.server : undefined);
+  /**
+   * A read's answer from the server, or nothing when the Gmail API is to answer: because the server
+   * does not serve this account, or because it stopped doing so with this very read. The person then
+   * sees no error. Writes are never redone like this.
+   */
+  const served = async <T extends object>(ctx: Base, target: Target, read: (server: GmailServer) => Promise<T>): Promise<T | undefined> => {
+    const server = await serverFor(ctx, target);
+    if (!server) return;
+    try {
+      return await read(server);
+    } catch (error) {
+      if (await serverFor(ctx, target)) throw error;
+    }
+  };
+  /**
+   * The accounts a call names. An address connected more than once is one mailbox, so once the
+   * server serves one of its connections it counts once, through that one: otherwise a read would
+   * list its mail twice and a write could not say which one it means. `notes` says which one it is.
+   */
+  const chosen = async (ctx: Base, account: string | undefined, notes?: string[]) => {
+    const targets = await select(ctx, source, account);
+    if (through === undefined || targets.length < 2) return targets;
+    const takes = await Promise.all(targets.map((target) => through.takes(ctx, target)));
+    return targets.filter((target, index) => {
+      const first = targets.findIndex((other, at) => takes[at] && other.email.toLowerCase() === target.email.toLowerCase());
+      if (first === index) {
+        const all = targets.filter((other) => other.email.toLowerCase() === target.email.toLowerCase()).length;
+        if (all > 1) notes?.push(`${target.email} is connected ${all} times. This used the connection ${target.account.id}.`);
+      }
+      return first === -1 || first === index;
+    });
+  };
+  const one = async (ctx: Base, account: string | undefined) => {
+    const targets = await chosen(ctx, account);
+    return targets.length === 1 ? targets[0]! : single(ctx, source, account);
+  };
+  return {
   tools: {
     search: query(
       {
@@ -715,8 +797,19 @@ export const gmail = (source: Source) => ({
           max: number().optional(),
         }),
       },
-      async (ctx: Context, input) =>
-        searchMail(ctx, await select(ctx, source, input.account), input.query, Math.min(Math.max(input.max ?? 20, 1), 100)),
+      async (ctx: Context, input) => {
+        const max = Math.min(Math.max(input.max ?? 20, 1), 100);
+        const notes: string[] = [];
+        const { items, errors } = await fanOut(await chosen(ctx, input.account, notes), async (target) => {
+          const answer = await served(ctx, target, (server) => server.search(ctx, target, input.query, max, notes));
+          if (answer) return answer;
+          const found = await searchMail(ctx, [target], input.query, max);
+          if (found.errors[0]) throw new Error(found.errors[0].message);
+          return found.threads;
+        });
+        items.sort((a, b) => b.date.localeCompare(a.date));
+        return defined({ threads: items.slice(0, max), errors, notes: notes.length ? notes : undefined });
+      },
     ),
     readThread: query(
       {
@@ -725,7 +818,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: Context, input) => {
         const url = `${base}/threads/${pathId("threadId", input.threadId)}`;
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const answer = await served(ctx, target, (server) => server.readThread(ctx, target, input.threadId));
+        if (answer) return answer;
         const [thread, names] = await Promise.all([
           google(ctx, target, url, { search: { format: "full" } }),
           labelNames(ctx, target),
@@ -740,7 +835,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: Context, input) => {
         const url = `${base}/messages/${pathId("messageId", input.messageId)}`;
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const answer = await served(ctx, target, (server) => server.readMessage(ctx, target, input.messageId));
+        if (answer) return answer;
         const [message, names] = await Promise.all([
           google(ctx, target, url, { search: { format: "full" } }),
           labelNames(ctx, target),
@@ -754,7 +851,9 @@ export const gmail = (source: Source) => ({
         input: object({ account }),
       },
       async (ctx: Context, input) =>
-        fanOut(await select(ctx, source, input.account), async (target) => {
+        fanOut(await chosen(ctx, input.account), async (target) => {
+          const answer = await served(ctx, target, (server) => server.labels(ctx, target));
+          if (answer) return answer;
           const { labels = [] } = await google(ctx, target, `${base}/labels`);
           return mapLimit(labels as { id: string; name: string; type: string }[], 10, async (label) => {
             const detail = await google(ctx, target, `${base}/labels/${pathId("labelId", label.id)}`);
@@ -778,7 +877,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: WriteContext, input) => {
         if (input.replyToMessageId !== undefined) pathId("replyToMessageId", input.replyToMessageId);
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const server = await serverFor(ctx, target);
+        if (server) return server.send(ctx, target, input);
         const message = await compose(ctx, target, input);
         if (message.to.length === 0 && message.cc.length === 0 && !input.bcc?.length) throw new Error("Pass at least one recipient.");
         const sent = await uncertain("search Sent (gmail.search with in:sent) for it", () =>
@@ -799,7 +900,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: WriteContext, input) => {
         if (input.replyToMessageId !== undefined) pathId("replyToMessageId", input.replyToMessageId);
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const server = await serverFor(ctx, target);
+        if (server) return server.draft(ctx, target, input);
         const message = await compose(ctx, target, input);
         const draft = await google(ctx, target, `${base}/drafts`, {
           method: "POST",
@@ -816,7 +919,10 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: Context, input) => {
         const max = Math.min(Math.max(input.max ?? 20, 1), 100);
-        const { items, errors } = await fanOut(await select(ctx, source, input.account), async (target) => {
+        const notes: string[] = [];
+        const { items, errors } = await fanOut(await chosen(ctx, input.account, notes), async (target) => {
+          const answer = await served(ctx, target, (server) => server.drafts(ctx, target, input.query, max, notes));
+          if (answer) return answer;
           const { drafts = [] } = await google(ctx, target, `${base}/drafts`, { search: { q: input.query, maxResults: max } });
           return mapLimit(drafts as { id: string }[], 10, async ({ id }) => {
             const draft: { id: string; message: Message } = await google(ctx, target, `${base}/drafts/${pathId("draftId", id)}`, {
@@ -837,7 +943,7 @@ export const gmail = (source: Source) => ({
           });
         });
         items.sort((a, b) => b.date.localeCompare(a.date));
-        return { drafts: items.slice(0, max), errors };
+        return defined({ drafts: items.slice(0, max), errors, notes: notes.length ? notes : undefined });
       },
     ),
     readDraft: query(
@@ -848,7 +954,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: Context, input) => {
         pathId("draftId", input.draftId);
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const answer = await served(ctx, target, (server) => server.readDraft(ctx, target, input.draftId));
+        if (answer) return answer;
         const draft = await draftPreview(ctx, target, input.draftId);
         const { body, attachments } = content(draft.message.id, draft.message.payload);
         return defined({
@@ -880,7 +988,9 @@ export const gmail = (source: Source) => ({
       async (ctx: WriteContext, input) => {
         const url = `${base}/drafts/${pathId("draftId", input.draftId)}`;
         if (input.replyToMessageId !== undefined) pathId("replyToMessageId", input.replyToMessageId);
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const server = await serverFor(ctx, target);
+        if (server) return server.updateDraft(ctx, target, input.draftId, input);
         const current: { message?: Message } = await google(ctx, target, url, {
           // drafts.get takes only `format`; its metadata form carries every header.
           search: { format: "metadata" },
@@ -913,7 +1023,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: WriteContext, input) => {
         pathId("draftId", input.draftId);
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const server = await serverFor(ctx, target);
+        if (server) throw server.cannotSendDraft();
         const now = await draftPreview(ctx, target, input.draftId);
         if (now.send === undefined) throw new Error(`Nothing was sent: ${refusal(now.problems)}`);
         const approvedNow = now.send;
@@ -944,7 +1056,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: WriteContext, input) => {
         const url = `${base}/drafts/${pathId("draftId", input.draftId)}`;
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const server = await serverFor(ctx, target);
+        if (server) throw server.cannotDeleteDraft();
         await google(ctx, target, url, {
           method: "DELETE",
           hints: { 404: "No such draft: it may have been sent or deleted already. List drafts with gmail.drafts." },
@@ -970,15 +1084,26 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: WriteContext, input) => {
         const threads = input.threadIds.map((id) => pathId("threadId", id));
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const addSystem = [...(input.read === false ? ["UNREAD"] : []), ...(input.starred === true ? ["STARRED"] : [])];
+        const removeSystem = [
+          ...(input.archive ? ["INBOX"] : []),
+          ...(input.read === true ? ["UNREAD"] : []),
+          ...(input.starred === false ? ["STARRED"] : []),
+        ];
+        const server = await serverFor(ctx, target);
+        if (server)
+          return server.modify(ctx, target, {
+            threadIds: input.threadIds,
+            addLabels: input.addLabels ?? [],
+            removeLabels: input.removeLabels ?? [],
+            addSystem,
+            removeSystem,
+            trash: input.trash ?? false,
+          });
         const names = await labelNames(ctx, target);
-        const add = labelIds(names, input.addLabels ?? []);
-        const remove = labelIds(names, input.removeLabels ?? []);
-        if (input.archive) remove.push("INBOX");
-        if (input.read === true) remove.push("UNREAD");
-        if (input.read === false) add.push("UNREAD");
-        if (input.starred === true) add.push("STARRED");
-        if (input.starred === false) remove.push("STARRED");
+        const add = [...labelIds(names, input.addLabels ?? []), ...addSystem];
+        const remove = [...labelIds(names, input.removeLabels ?? []), ...removeSystem];
         await mapLimit(threads, 10, async (thread) => {
           if (input.trash) await google(ctx, target, `${base}/threads/${thread}/trash`, { method: "POST" });
           if (add.length || remove.length)
@@ -1004,7 +1129,9 @@ export const gmail = (source: Source) => ({
       },
       async (ctx: Context, input) => {
         const url = `${base}/messages/${pathId("messageId", input.messageId)}/attachments/${pathId("attachmentId", input.attachmentId)}`;
-        const target = await single(ctx, source, input.account);
+        const target = await one(ctx, input.account);
+        const server = await serverFor(ctx, target);
+        if (server) throw server.cannotOpenAttachment();
         const { data = "", size } = await google(ctx, target, url);
         const mimeType = (input.mimeType ?? "application/octet-stream").split(";")[0]!.trim().toLowerCase();
         if (/^(text\/|application\/(json|xml|csv))/.test(mimeType)) return { size, text: decodeBody(data) };
@@ -1022,4 +1149,5 @@ export const gmail = (source: Source) => ({
     description: "Search, read and send mail across every linked Google account.",
     instructions: `search and drafts span every linked account unless \`account\` (an address) is given; their results carry the account, and reads and writes take that account. Writes need \`account\` only when several accounts are linked. The full Gmail API (filters, vacation replies, send-as aliases, label edits, history) is under ${source.api("gmail")}.`,
   },
-});
+  };
+};

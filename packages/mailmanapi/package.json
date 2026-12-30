@@ -1,0 +1,13 @@
+{
+  "name": "@executor.sh/mailmanapi",
+  "description": "Print and mail real letters, Certified Mail and postcards by USPS with MailmanAPI. Drafting works without an account; an API key adds sending from a prepaid balance, the mail list and webhooks. Names, addresses and letter contents go to MailmanAPI and its print partner.",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "apps": "0.0.1-beta.165"
+  },
+  "executor": {
+    "title": "MailmanAPI"
+  }
+}

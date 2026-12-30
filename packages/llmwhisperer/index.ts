@@ -8,6 +8,7 @@ import {
   mutation,
   number,
   object,
+  plain,
   query,
   router,
   secrets,
@@ -44,7 +45,7 @@ const llmwhisperer = defineProvider({
   auth: {
     apiKey: secrets({
       label: "API key",
-      fields: object({ token: string({ minLength: 1 }), region: string({ minLength: 2 }) }),
+      fields: object({ token: string({ minLength: 1 }), region: plain(string({ minLength: 2 })) }),
     }),
   },
   async health({ account, fetch, signal }) {

@@ -1,0 +1,12 @@
+{
+  "name": "@executor.sh/uniqlo",
+  "description": "Unofficial: prices and online stock for UNIQLO products, read from its UK and EU web shops.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "UNIQLO"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140"
+  }
+}

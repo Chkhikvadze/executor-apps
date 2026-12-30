@@ -3,6 +3,7 @@ import {
   decodeJson,
   defineApp,
   defineProvider,
+  jsonSchema,
   oauth2,
   object,
   router,
@@ -15,7 +16,15 @@ import { liveOpenapiRouter } from "apps/openapi";
 import { icons } from "./icon.js";
 import { options } from "./openapi.js";
 
-const Company = object({ id: string(), name: string() });
+const Company = object({
+  id: jsonSchema({
+    anyOf: [
+      { type: "string", pattern: "\\S", maxLength: 255 },
+      { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+    ],
+  }),
+  name: string(),
+});
 
 const companycam = defineProvider({
   name: "CompanyCam",
@@ -43,7 +52,7 @@ const companycam = defineProvider({
       headers: { Authorization: `Bearer ${token}` },
     });
     const company = await decodeJson(response, Company);
-    return { accountInfo: { externalId: company.id, username: company.name } };
+    return { accountInfo: { externalId: String(company.id), username: company.name } };
   },
 });
 

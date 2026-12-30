@@ -13,6 +13,7 @@ import {
 } from "apps";
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
+import { exactMessageTimes } from "./exact-times.js";
 import { icons } from "./icon.js";
 import { options } from "./openapi.js";
 
@@ -96,8 +97,15 @@ export default defineApp(
       await accountRouter(
         user?.accounts.slack ?? [],
         (account) =>
-          withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-            tool.kind === "mutation" ? always() : undefined,
+          withApprovals(
+            liveOpenapiRouter({
+              ...options,
+              cache,
+              fetch: exactMessageTimes(fetch),
+              signal,
+              account,
+            }),
+            (tool) => (tool.kind === "mutation" ? always() : undefined),
           ),
         { signal },
       ),

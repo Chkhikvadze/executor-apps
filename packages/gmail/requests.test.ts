@@ -71,8 +71,12 @@ const approvedCall = async (host: Host, tool: string, input: unknown): Promise<R
   assert.equal(host.requests.length, sent, `${tool} reached Google before approval`);
   const approved = await host.call(tool, input, { approve: true });
   assert.ok(approved.ok, `${tool} failed: ${JSON.stringify(approved)}`);
-  assert.equal(host.requests.length, sent + 1, `${tool} should send exactly one request`);
-  const request = host.requests.at(-1)!;
+  // The gmail package first asks Google's own server which way the account goes: at most one read, refused here.
+  const [asked, reached] = [true, false].map((server) => host.requests.slice(sent).filter(({ host: name }) => (name === "gmailmcp.googleapis.com") === server));
+  assert.equal(reached!.length, 1, `${tool} should send exactly one request`);
+  assert.ok(asked!.length <= 1, `${tool} asked Google's server more than once`);
+  assert.ok(asked!.every(({ body }) => JSON.parse(body.toString()).params.name === "list_labels"), `${tool} sent Google's server more than a read`);
+  const request = reached![0]!;
   assert.equal(request.host, "gmail.googleapis.com");
   assert.equal(request.authorization, `Bearer ${token}`);
   return request;

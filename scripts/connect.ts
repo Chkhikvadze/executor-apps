@@ -1,4 +1,4 @@
-// Connects a real account to a package deployed on the local test server, checks the
+// Connects a real account to a package deployed on a local Executor you started yourself (scripts/deploy.sh deletes its own), checks the
 // account's health, and lists the tools it exposes. The secret comes from an environment
 // variable and is never printed.
 // Usage: node scripts/connect.ts <app title> <requirement> <method> <field>=<ENV_VAR>...

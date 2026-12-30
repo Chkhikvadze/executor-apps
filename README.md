@@ -16,8 +16,7 @@ To run your own copy of an app, or a modified one, deploy its directory with the
 executor apps create --name "Resend" --files packages/resend
 ```
 
-`scripts/deploy.sh <id>...` does the same for several packages and updates apps that already
-exist (`EXECUTOR_HOST` selects the Executor; `.local/env` can set it).
+This deploys to the Executor you signed in to last; pass `--host` to choose another.
 
 ## Layout
 
@@ -36,8 +35,30 @@ files, icons and verification. Then:
 
 ```sh
 bun install
-scripts/check.sh <id>    # typecheck, compile the OpenAPI document, deploy to a local Executor
+scripts/check.sh <id>    # typecheck, compile the OpenAPI document, test-deploy to a throwaway Executor
 ```
+
+The test deploy never touches an Executor you use. `scripts/deploy.sh` starts its own on loopback
+with an empty home directory, so your saved sign-in is out of its reach, and deletes it afterwards.
+It refuses to run while `EXECUTOR_HOST` is set. It needs the `executor` CLI, but no sign-in.
+
+## Merging
+
+Merging to `main` publishes to everyone, so `main` requires two results on the exact commit:
+
+- `gate`: the pull request workflow. It builds the feed, runs the script tests, and checks and
+  test-deploys every package the change touches. A package that fails the same way on `main`,
+  such as one whose service is down, is reported but does not block.
+- `review`: someone who did not write the change has reviewed it. A maintainer records it:
+
+  ```sh
+  scripts/review.sh <pull request> --commit <reviewed commit> --author <who> --reviewer <who>
+  scripts/review.sh <pull request> --text-only    # only .md files changed
+  ```
+
+  Add `--checks-reviewed` when the change touches `.github/`, `scripts/` or the root manifests, once
+  the reviewer has looked for a weakened check or a leaked token. Run it from an up-to-date `main`.
+  A new push needs a new record. If only `main` moved, record the same reviewed commit again.
 
 ## Catalog feed
 
